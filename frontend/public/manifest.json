@@ -1,0 +1,9 @@
+{
+  "name": "Vibrant Academy Kota - Baramati Center CBT",
+  "short_name": "Vibrant CBT",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F2557",
+  "theme_color": "#0F2557",
+  "description": "IIT-JEE, NEET & MHT-CET Online Test Series Platform"
+}

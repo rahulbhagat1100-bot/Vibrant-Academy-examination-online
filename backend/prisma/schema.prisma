@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum ExamCategory {
+  IIT_JEE
+  NEET
+  MHT_CET
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  phone        String?
+  passwordHash String
+  role         Role          @default(STUDENT)
+  studentCode  String?       @unique
+  batchId      String?
+  batch        Batch?        @relation(fields: [batchId], references: [id])
+  parentOfId   String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  questions    Question[]    @relation("CreatedQuestions")
+  tests        Test[]        @relation("CreatedTests")
+  attempts     ExamAttempt[]
+  auditLogs    AuditLog[]
+
+  @@index([role])
+  @@index([batchId])
+}
+
+model Batch {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  category    ExamCategory
+  academicYr  String       @default("2027-28")
+  maxStudents Int          @default(40)
+  createdAt   DateTime     @default(now())
+
+  students    User[]
+  tests       Test[]
+}
+
+model Question {
+  id            String       @id @default(cuid())
+  category      ExamCategory
+  subject       String
+  chapter       String
+  topic         String?
+  type          String       @default("Single Correct MCQ")
+  difficulty    String       @default("Medium")
+  marks         Float        @default(4)
+  negativeMarks Float        @default(1)
+  questionText  String
+  diagramUrl    String?
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctAnswer String
+  explanation   String?
+  createdById   String?
+  createdBy     User?        @relation("CreatedQuestions", fields: [createdById], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  testLinks     TestQuestion[]
+
+  @@index([category, subject, chapter])
+}
+
+model Test {
+  id                 String         @id @default(cuid())
+  title              String
+  category           ExamCategory
+  batchId            String?
+  batch              Batch?         @relation(fields: [batchId], references: [id])
+  durationMin        Int            @default(180)
+  maxMarks           Float          @default(300)
+  startTime          DateTime?
+  endTime            DateTime?
+  isPublished        Boolean        @default(false)
+  showSolutions      Boolean        @default(true)
+  randomizeQuestions Boolean        @default(false)
+  createdById        String?
+  createdBy          User?          @relation("CreatedTests", fields: [createdById], references: [id])
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  questions          TestQuestion[]
+  attempts           ExamAttempt[]
+
+  @@index([category, isPublished])
+}
+
+model TestQuestion {
+  id         String   @id @default(cuid())
+  testId     String
+  questionId String
+  orderIndex Int      @default(0)
+  section    String?
+
+  test       Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([testId, questionId])
+  @@index([testId])
+}
+
+model ExamAttempt {
+  id               String        @id @default(cuid())
+  testId           String
+  studentId        String
+  status           AttemptStatus @default(IN_PROGRESS)
+  startedAt        DateTime      @default(now())
+  expiresAt        DateTime
+  submittedAt      DateTime?
+  answers          Json          @default("{}")
+  markedForReview  Json          @default("[]")
+  tabSwitchCount   Int           @default(0)
+  score            Float?
+  maxMarks         Float?
+  correctCount     Int?
+  incorrectCount   Int?
+  unattemptedCount Int?
+  accuracy         Float?
+  subjectBreakdown Json?
+  rank             Int?
+  percentile       Float?
+  updatedAt        DateTime      @updatedAt
+
+  test             Test          @relation(fields: [testId], references: [id], onDelete: Cascade)
+  student          User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([testId, studentId])
+  @@index([testId, score])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
